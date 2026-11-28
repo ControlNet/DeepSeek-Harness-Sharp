@@ -52,7 +52,7 @@ public static class SshHostLauncher
         }
     }
 
-    private static string HarnessCommand(MachineSpec machine, string? hostCommandPath)
+    internal static string HarnessCommand(MachineSpec machine, string? hostCommandPath)
     {
         var environment = RemoteShell.HomeAssignment(machine.HarnessHome);
         if (!string.IsNullOrEmpty(hostCommandPath))

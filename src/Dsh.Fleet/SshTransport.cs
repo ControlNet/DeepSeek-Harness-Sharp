@@ -59,7 +59,7 @@ public sealed class SshTransport(MachineSpec machine, ISshTransportAdapter? adap
     }
 
     /** 后台把 stderr 读进有界缓冲(排空管道, 避免背压死锁), 供失败时汇报。 */
-    private static async Task DrainAsync(StreamReader reader, StringBuilder sink)
+    internal static async Task DrainAsync(StreamReader reader, StringBuilder sink)
     {
         try
         {
@@ -79,7 +79,7 @@ public sealed class SshTransport(MachineSpec machine, ISshTransportAdapter? adap
         }
     }
 
-    private static string Describe(StringBuilder sink)
+    internal static string Describe(StringBuilder sink)
     {
         lock (sink)
         {

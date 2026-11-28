@@ -23,14 +23,28 @@ public static class FleetDoctor
 
     public static async Task<IReadOnlyList<DoctorCheck>> CheckAsync(MachineSpec machine, FleetOptions options, CancellationToken cancellationToken, IRemoteMachineTransport? transport = null)
     {
-        transport ??= new SshTransport(machine, options.SshTransportAdapter);
         List<DoctorCheck> checks = [];
         if (!machine.IsLocal)
         {
-            var reach = await CheckSshAsync(machine, transport, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                transport ??= WslTransport.Create(machine, options);
+            }
+            catch (Exception error) when (error is NotSupportedException or FileNotFoundException or InvalidOperationException)
+            {
+                checks.Add(new DoctorCheck(machine.IsWsl ? "wsl" : "ssh", DoctorOutcome.Failed, error.Message));
+                return checks;
+            }
+            var reach = machine.IsWsl
+                ? await CheckWslAsync(machine, transport, cancellationToken).ConfigureAwait(false)
+                : await CheckSshAsync(machine, transport, cancellationToken).ConfigureAwait(false);
             checks.Add(reach);
             if (reach.Outcome == DoctorOutcome.Failed)
                 return checks;
+        }
+        else
+        {
+            transport ??= new SshTransport(machine, options.SshTransportAdapter);
         }
 
         var commandPath = await InstallationAsync(machine, transport, checks, cancellationToken).ConfigureAwait(false);
@@ -42,6 +56,14 @@ public static class FleetDoctor
         checks.Add(PtyDaemonCheck(status));
         checks.Add(await ConnectionAsync(machine, transport, options, commandPath, cancellationToken).ConfigureAwait(false));
         return checks;
+    }
+
+    public static async Task<DoctorCheck> CheckWslAsync(MachineSpec machine, IRemoteMachineTransport transport, CancellationToken cancellationToken)
+    {
+        var result = await transport.CaptureAsync("true", cancellationToken).ConfigureAwait(false);
+        if (!result.TransportFailed && result.ExitCode == 0)
+            return new DoctorCheck("wsl", DoctorOutcome.Ok, $"{machine.Target} responds normally");
+        return new DoctorCheck("wsl", DoctorOutcome.Failed, result.FailureDetail, transport.CommandLine("true"));
     }
 
     public static async Task<DoctorCheck> CheckSshAsync(MachineSpec machine, IRemoteMachineTransport transport, CancellationToken cancellationToken)
@@ -120,7 +142,9 @@ public static class FleetDoctor
             return new DoctorCheck("host", DoctorOutcome.Ok, $"listening on {socket}");
         var detail = machine.IsLocal
             ? $"no host is listening on {socket}"
-            : $"no host is listening on {socket}; ssh connections start one on demand";
+            : machine.IsWsl
+                ? $"no host is listening on {socket}; wsl connections start one on demand"
+                : $"no host is listening on {socket}; ssh connections start one on demand";
         return new DoctorCheck("host", DoctorOutcome.Warning, detail, Fix(machine, transport, $"{DsharpCommand(machine, commandPath)} host serve"));
     }
 
@@ -155,7 +179,7 @@ public static class FleetDoctor
         {
             await using var link = machine.IsLocal
                 ? await HostLink.OpenLocalAsync(machine, options with { StartLocalHost = null }, cancellationToken).ConfigureAwait(false)
-                : await HostLink.OpenSshAsync(machine, commandPath, options, cancellationToken).ConfigureAwait(false);
+                : await HostLink.OpenRemoteAsync(machine, commandPath, options, cancellationToken).ConfigureAwait(false);
             var clock = Stopwatch.StartNew();
             await link.Client.PingAsync(cancellationToken).ConfigureAwait(false);
             var info = await link.Client.InfoAsync(cancellationToken).ConfigureAwait(false);

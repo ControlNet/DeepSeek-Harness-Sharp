@@ -38,10 +38,35 @@ internal sealed class HostLink(RemoteHostClient client, SshHostLauncher.Connecti
         return new HostLink(connected, null);
     }
 
+    public static async Task<HostLink> OpenRemoteAsync(MachineSpec machine, string? commandPath, FleetOptions options, CancellationToken cancellationToken)
+        => machine.IsWsl
+            ? await OpenWslAsync(machine, commandPath, options, cancellationToken).ConfigureAwait(false)
+            : await OpenSshAsync(machine, commandPath, options, cancellationToken).ConfigureAwait(false);
+
     public static async Task<HostLink> OpenSshAsync(MachineSpec machine, string? commandPath, FleetOptions options, CancellationToken cancellationToken)
     {
         var connection = await SshHostLauncher.ConnectAsync(machine, commandPath, options.ClientName, cancellationToken, options.SshTransportAdapter).ConfigureAwait(false);
         return new HostLink(connection.Client, connection);
+    }
+
+    private static async Task<HostLink> OpenWslAsync(MachineSpec machine, string? commandPath, FleetOptions options, CancellationToken cancellationToken)
+    {
+        var channel = new WslTransport(machine, options.WslExecutablePath).OpenCommand(SshHostLauncher.HarnessCommand(machine, commandPath));
+        try
+        {
+            var client = await RemoteHostClient.ConnectAsync(channel.Stream, token: null, options.ClientName, cancellationToken).ConfigureAwait(false);
+            return new HostLink(client, new SshHostLauncher.Connection(client, channel));
+        }
+        catch (Exception error)
+        {
+            var detail = channel.ErrorOutput;
+            if (detail.Length == 0)
+                detail = error.Message;
+            channel.Dispose();
+            if (error is HostProtocolMismatchException mismatch)
+                throw new HostProtocolMismatchException(mismatch.LocalVersion, mismatch.RemoteVersion, detail);
+            throw new IOException($"wsl {machine.Target} 失败: {detail}", error);
+        }
     }
 
     /** The endpoint root of a local machine: its configured harness home, or the default one (DSH_HOME or ~/.dsh, following .storage-root). */
