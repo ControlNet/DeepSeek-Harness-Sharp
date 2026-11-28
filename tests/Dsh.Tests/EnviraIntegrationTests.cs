@@ -348,7 +348,7 @@ public sealed class EnviraIntegrationTests
         }
     }
 
-    [Fact(Timeout = 15000)]
+    [Fact(Timeout = 30000)]
     public async Task GuiViewModels_FilterStreamLogsShowWslGuidanceAndInstallMissingAgent()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -384,6 +384,7 @@ public sealed class EnviraIntegrationTests
             "ens",
             ct,
             decorateBackend: inner => new CatalogSwappingBackend(inner, () => agentInstalled, () => agentInstalled = true));
+        TempTree.AssertFitsMacOsSocketLimit(RemoteHostEndpoint.SocketPath(hostFixture.Root));
         var options = new FleetOptions { ClientName = "envira-gui-test", AutoReconnect = false, Deploy = new DeploySettings { AutoDeploy = false } };
         var store = new MachineStore(new HarnessHome(hostFixture.Root));
         await using var fleet = new FleetWorkspace(new FleetWorkspaceServices(

@@ -159,7 +159,8 @@ public sealed class WslFleetTests : IDisposable
 
         var executable = FleetSshEndToEndTests.RequireEnvironment();
         var wslHome = Directory.CreateDirectory(Path.Combine(_root, "wsl-e2e-home")).FullName;
-        var harness = TempTree.CreateSocketDirectory("wsle2e");
+        var harness = TempTree.CreateCompactSocketDirectory();
+        TempTree.AssertFitsMacOsSocketLimit(RemoteHostEndpoint.SocketPath(harness));
         try
         {
             var shim = CreateWslShim(_root, wslHome);

@@ -375,7 +375,7 @@ public sealed class MachinesViewModelTests : IDisposable
     public async Task WslMachines_AreDisabledWithoutWsl_AndDiscoverDistrosAndRoundTripWhenAvailable()
     {
         var store = new MachineStore(new HarnessHome(_home));
-        var unavailable = new MachinesViewModel(new FleetWorkspaceServices(store, new FleetOptions()));
+        var unavailable = new MachinesViewModel(new FleetWorkspaceServices(store, new FleetOptions { WslExecutablePath = Path.Combine(_home, "missing-wsl.exe") }));
         unavailable.Load();
         Assert.False(unavailable.WslAvailable);
         Assert.False(unavailable.NewWslCommand.CanExecute(null));

@@ -1,5 +1,4 @@
 using Avalonia.Controls.Templates;
-using Avalonia.Media;
 using Dsh.Gui;
 using Dsh.Plugins;
 using Dsh.Runtime;
@@ -23,7 +22,7 @@ public sealed class Plugin : IDshPlugin
             "software",
             "软件",
             context => new SoftwarePageViewModel(workbench.Fleet, context.Machine),
-            StreamGeometry.Parse(PageIconPath));
+            PageIconPath);
 
         return new CallbackDisposable(() =>
         {

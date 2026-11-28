@@ -41,6 +41,7 @@ public sealed partial class SoftwarePageViewModel : ObservableObject, IDisposabl
     public const string CategoryRecommended = "推荐";
 
     private readonly Func<string, CancellationToken, Task<IWorkspaceHost>> _hostResolver;
+    private readonly Action<Action> _dispatch;
     private readonly List<SoftwareItemViewModel> _allItems = [];
     private readonly CancellationTokenSource _lifetime = new();
     private CancellationTokenSource? _activeRun;
@@ -53,7 +54,8 @@ public sealed partial class SoftwarePageViewModel : ObservableObject, IDisposabl
             ResolveFromFleet(fleet),
             fleet?.Client.Machines.Select(machine => machine.Machine.Name).ToList() ?? [],
             initialMachine,
-            autoLoad: true)
+            autoLoad: true,
+            dispatch: DispatchToUi)
     {
     }
 
@@ -61,9 +63,11 @@ public sealed partial class SoftwarePageViewModel : ObservableObject, IDisposabl
         Func<string, CancellationToken, Task<IWorkspaceHost>> hostResolver,
         IReadOnlyList<string> machines,
         string? initialMachine = null,
-        bool autoLoad = false)
+        bool autoLoad = false,
+        Action<Action>? dispatch = null)
     {
         _hostResolver = hostResolver;
+        _dispatch = dispatch ?? (static action => action());
         foreach (var machine in machines)
             Machines.Add(machine);
         Categories.Add(CategoryAll);
@@ -145,13 +149,13 @@ public sealed partial class SoftwarePageViewModel : ObservableObject, IDisposabl
         StatusMessage = $"正在初始化 {machine} 上的用户级软件管理器…";
         try
         {
-            var host = await _hostResolver(machine, _lifetime.Token).ConfigureAwait(false);
+            var host = await _hostResolver(machine, _lifetime.Token);
             if (!host.Supports(SoftwareProtocol.Capability))
             {
                 SetUnsupportedHost(machine);
                 return;
             }
-            var ensured = await host.Software.EnsureAsync(installIfMissing: true, _lifetime.Token).ConfigureAwait(false);
+            var ensured = await host.Software.EnsureAsync(installIfMissing: true, _lifetime.Token);
             Dispatch(() =>
             {
                 IsSupportedPlatform = ensured.PlatformSupported;
@@ -161,7 +165,7 @@ public sealed partial class SoftwarePageViewModel : ObservableObject, IDisposabl
                     : ensured.Message ?? "初始化失败。";
             });
             if (ensured.Available)
-                await LoadSnapshotAsync(refreshLatest: false).ConfigureAwait(false);
+                await LoadSnapshotAsync(refreshLatest: false);
         }
         catch (Exception error) when (error is not OperationCanceledException)
         {
@@ -180,10 +184,10 @@ public sealed partial class SoftwarePageViewModel : ObservableObject, IDisposabl
             return;
         try
         {
-            var host = await _hostResolver(machine, _lifetime.Token).ConfigureAwait(false);
+            var host = await _hostResolver(machine, _lifetime.Token);
             if (!host.Supports(SoftwareProtocol.Capability))
                 return;
-            var explain = await host.Software.ExplainAsync(item.Id, _lifetime.Token).ConfigureAwait(false);
+            var explain = await host.Software.ExplainAsync(item.Id, _lifetime.Token);
             Dispatch(() =>
             {
                 SelectedExplain = explain;
@@ -226,14 +230,14 @@ public sealed partial class SoftwarePageViewModel : ObservableObject, IDisposabl
     public async Task CancelRunAsync()
     {
         if (_activeRun is { } cts)
-            await cts.CancelAsync().ConfigureAwait(false);
+            await cts.CancelAsync();
         if (_activeRunId is { } runId && _activeRunMachine is { } machine)
         {
             try
             {
-                var host = await _hostResolver(machine, CancellationToken.None).ConfigureAwait(false);
+                var host = await _hostResolver(machine, CancellationToken.None);
                 if (host.Supports(SoftwareProtocol.Capability))
-                    await host.Software.CancelAsync(runId, CancellationToken.None).ConfigureAwait(false);
+                    await host.Software.CancelAsync(runId, CancellationToken.None);
             }
             catch (Exception error) when (error is not OperationCanceledException)
             {
@@ -257,13 +261,13 @@ public sealed partial class SoftwarePageViewModel : ObservableObject, IDisposabl
         });
         try
         {
-            var host = await _hostResolver(machine, _lifetime.Token).ConfigureAwait(false);
+            var host = await _hostResolver(machine, _lifetime.Token);
             if (!host.Supports(SoftwareProtocol.Capability))
             {
                 SetUnsupportedHost(machine);
                 return;
             }
-            var snapshot = await host.Software.StatusAsync(refreshLatest, _lifetime.Token).ConfigureAwait(false);
+            var snapshot = await host.Software.StatusAsync(refreshLatest, _lifetime.Token);
             Dispatch(() => ApplySnapshot(machine, snapshot));
         }
         catch (Exception error) when (error is not OperationCanceledException)
@@ -356,13 +360,13 @@ public sealed partial class SoftwarePageViewModel : ObservableObject, IDisposabl
 
         try
         {
-            var host = await _hostResolver(machine, linked.Token).ConfigureAwait(false);
+            var host = await _hostResolver(machine, linked.Token);
             if (!host.Supports(SoftwareProtocol.Capability))
             {
                 SetUnsupportedHost(machine);
                 return;
             }
-            var plan = await host.Software.PlanAsync(operation, items, linked.Token).ConfigureAwait(false);
+            var plan = await host.Software.PlanAsync(operation, items, linked.Token);
             Dispatch(() => ActivePlan = plan);
             if (plan.NeedsSudo)
             {
@@ -382,13 +386,13 @@ public sealed partial class SoftwarePageViewModel : ObservableObject, IDisposabl
                 items,
                 force,
                 ev => AppendLog(FormatEventLine(ev)),
-                linked.Token).ConfigureAwait(false);
+                linked.Token);
 
             Dispatch(() => StatusMessage = result.Succeeded
                 ? $"{operation} 完成：成功 {result.Ok}/{result.Total}。"
                 : $"{operation} 结束：成功 {result.Ok}，失败 {result.Failed}。");
 
-            await LoadSnapshotAsync(refreshLatest: false).ConfigureAwait(false);
+            await LoadSnapshotAsync(refreshLatest: false);
         }
         catch (OperationCanceledException)
         {
@@ -455,7 +459,9 @@ public sealed partial class SoftwarePageViewModel : ObservableObject, IDisposabl
         CancelRunCommand.NotifyCanExecuteChanged();
     }
 
-    private static void Dispatch(Action action)
+    private void Dispatch(Action action) => _dispatch(action);
+
+    private static void DispatchToUi(Action action)
     {
         if (Application.Current is not null && !Dispatcher.UIThread.CheckAccess())
             Dispatcher.UIThread.Post(action);
@@ -468,7 +474,7 @@ public sealed partial class SoftwarePageViewModel : ObservableObject, IDisposabl
         {
             var connection = fleet?.Find(machine)
                 ?? throw new InvalidOperationException($"Machine \"{machine}\" is unavailable.");
-            var lease = await connection.WaitConnectedAsync(ct).ConfigureAwait(false);
+            var lease = await connection.WaitConnectedAsync(ct);
             return lease.Client;
         };
 
