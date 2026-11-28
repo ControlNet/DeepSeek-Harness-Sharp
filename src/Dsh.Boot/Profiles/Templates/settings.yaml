@@ -744,6 +744,18 @@ plugins:
 #   executable: "csharprepl"
 # @deepseek-ai/dsh-csx:
 #   executable: "dotnet-script"
+# 用户级软件管理
+# @deepseek-ai/dsh-envira:
+#   executable:
+#   autoBootstrap:
+#   releaseBaseUrl:
+#   releaseVersion:
+#   noRemoteCatalog:
+#   installOverlay:
+#   stepTimeoutSeconds:
+#   retries:
+#   jobs:
+#   extraCatalogPaths: []
 # 目标模式
 # @deepseek-ai/dsh-goal:
 #   默认最大轮数

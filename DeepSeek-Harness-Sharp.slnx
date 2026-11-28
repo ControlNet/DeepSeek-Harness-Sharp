@@ -31,6 +31,7 @@
     <Project Path="src/Dsh.Deliverables/Dsh.Deliverables.csproj" />
     <Project Path="src/Dsh.E2b/Dsh.E2b.csproj" />
     <Project Path="src/Dsh.Envira/Dsh.Envira.csproj" />
+    <Project Path="src/Dsh.Envira.Tools/Dsh.Envira.Tools.csproj" />
     <Project Path="src/Dsh.Fleet.Iroh/Dsh.Fleet.Iroh.csproj" />
     <Project Path="src/Dsh.Fleet/Dsh.Fleet.csproj" />
     <Project Path="src/Dsh.GitInspect/Dsh.GitInspect.csproj" />
