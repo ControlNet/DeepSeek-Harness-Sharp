@@ -385,7 +385,8 @@ public sealed class EnviraIntegrationTests
             ct,
             decorateBackend: inner => new CatalogSwappingBackend(inner, () => agentInstalled, () => agentInstalled = true));
         TempTree.AssertFitsMacOsSocketLimit(RemoteHostEndpoint.SocketPath(hostFixture.Root));
-        var options = new FleetOptions { ClientName = "envira-gui-test", AutoReconnect = false, Deploy = new DeploySettings { AutoDeploy = false } };
+        await WaitUntilAsync(() => File.Exists(RemoteHostEndpoint.SocketPath(hostFixture.Root)), ct);
+        var options = FleetConnectionTests.TestOptions with { ClientName = "envira-gui-test" };
         var store = new MachineStore(new HarnessHome(hostFixture.Root));
         await using var fleet = new FleetWorkspace(new FleetWorkspaceServices(
             store,
