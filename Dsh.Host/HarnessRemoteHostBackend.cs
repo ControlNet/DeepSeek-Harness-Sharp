@@ -1,5 +1,6 @@
 using Dsh.Boot;
 using Dsh.Core;
+using Dsh.Envira;
 using Dsh.Ide.Bridge;
 using Dsh.Plugins;
 using Dsh.RemoteHost;
@@ -20,6 +21,7 @@ public sealed class HarnessRemoteHostBackend : IRemoteHostBackend, IAsyncDisposa
     private readonly ExternalAgentSessions _agents;
     private readonly HarnessDecisionBridge _decisions;
     private readonly HarnessSessionTracker _tracker;
+    private readonly EnviraService? _ownedSoftware;
 
     private HarnessRemoteHostBackend(HarnessApp app, AcpSessionServices services, HostPtySessions ptys, ExternalAgentSessions agents)
     {
@@ -44,6 +46,13 @@ public sealed class HarnessRemoteHostBackend : IRemoteHostBackend, IAsyncDisposa
             Plugins = new HarnessRemotePluginsBackend(app, plugins);
         if (app.Ctx.GetProp(OutboundProxy.PropName) is OutboundProxy proxy)
             Network = new HarnessRemoteNetworkBackend(app.Home, proxy, app.Ctx.Get<IOutboundRouteController>(IOutboundRouteController.ServiceName, false));
+        var softwareService = app.Ctx.Get<EnviraService>(EnviraService.ServiceName, false);
+        if (softwareService is null)
+        {
+            _ownedSoftware = new EnviraService(app.Home, new EnviraOptions(), app.Ctx.GetProp(OutboundProxy.PropName) as OutboundProxy);
+            softwareService = _ownedSoftware;
+        }
+        Software = new HarnessRemoteSoftwareBackend(softwareService);
         if (app.Ctx.Get<EditorExecutionContext>(EditorExecutionContext.ServiceName, false) is { } editorContext)
             editorContext.IsRemoteHost = true;
         if (app.Ctx.Get<IEditorService>(IEditorService.ServiceName, false) is { } editor)
@@ -76,6 +85,7 @@ public sealed class HarnessRemoteHostBackend : IRemoteHostBackend, IAsyncDisposa
     public IRemoteSessionEditingBackend SessionEditing { get; }
     public IRemotePluginsBackend? Plugins { get; }
     public IRemoteNetworkBackend? Network { get; }
+    public IRemoteSoftwareBackend? Software { get; }
     public IRemoteEditorBackend? Editor { get; }
 
     public Task<HostInfo> InfoAsync(CancellationToken cancellationToken) => Task.FromResult(_info);
@@ -91,5 +101,6 @@ public sealed class HarnessRemoteHostBackend : IRemoteHostBackend, IAsyncDisposa
         await _agents.DisposeAsync().ConfigureAwait(false);
         await _ptys.DisposeAsync().ConfigureAwait(false);
         await Sessions.DisposeAsync().ConfigureAwait(false);
+        _ownedSoftware?.Dispose();
     }
 }
