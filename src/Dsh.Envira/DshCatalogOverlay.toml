@@ -1,0 +1,25 @@
+# Supplemental catalog entries and curated recommended bundle.
+
+[tools.kilo]
+desc = "Kilo Code CLI"
+category = "ai-agents"
+detect = { cmd = "kilo --version" }
+install = [{ method = "npm", package = "@kilocode/cli", depends = ["nodejs", "npm-prefix"] }]
+
+[bundles.dsh-recommended]
+name = "Recommended"
+desc = "Recommended coding agents, runtimes, and CLI tools"
+items = [
+  "codex",
+  "claude",
+  "opencode",
+  "kilo",
+  "nodejs",
+  "uv",
+  "bun",
+  "ripgrep",
+  "fd",
+  "gh",
+  "git",
+  "lazygit",
+]
