@@ -108,6 +108,15 @@ public sealed class GuiWorkbench : INotifyPropertyChanged, IDisposable
 
     public ObservableCollection<GuiSlotItem> SettingsPanels => _settingsPanels.Items;
 
+    public Services.FleetWorkspace? Fleet
+    {
+        get
+        {
+            lock (_gate)
+                return _viewModel?.Workspace.Fleet;
+        }
+    }
+
     public bool HasToolbarItems => ToolbarItems.Count > 0;
 
     public bool HasChatHeaderItems => ChatHeaderItems.Count > 0;

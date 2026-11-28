@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Dsh.Envira;
 using Dsh.Ma2a;
 
 namespace Dsh.Gui.ViewModels;
@@ -201,6 +202,13 @@ public sealed partial class Ma2aViewModel : ObservableObject, IDisposable
             if (command.IsMutation) request["request_id"] = RequestId;
             await SendAsync(request, StateDirectory, command.IsMutation, cancellationToken);
         }
+        catch (Exception error) when (error is System.ComponentModel.Win32Exception or FileNotFoundException)
+        {
+            var suggested = DshCatalogOverlay.TryResolveItemId(Path.GetFileNameWithoutExtension(Executable));
+            Status = suggested is not null
+                ? $"未找到可执行文件 \"{Executable}\"：可在「软件」页安装 {suggested} 或手动指定路径后重试。"
+                : $"未找到可执行文件 \"{Executable}\"：请确认已安装并在 PATH 中，或填写完整路径后重试。";
+        }
         catch (Exception error) { Status = error.Message; }
     }
 
@@ -269,6 +277,13 @@ public sealed partial class Ma2aViewModel : ObservableObject, IDisposable
             if (process.ExitCode != 0) { Status = string.IsNullOrWhiteSpace(standardError) ? $"MA2A exit {process.ExitCode}: {standardOutput}" : standardError; return; }
             if (operation == "stop") { Disconnect(); Status = "Runtime 已停止。"; }
             else await ConnectAsync(_lifetime.Token);
+        }
+        catch (Exception error) when (error is System.ComponentModel.Win32Exception or FileNotFoundException)
+        {
+            var suggested = DshCatalogOverlay.TryResolveItemId(Path.GetFileNameWithoutExtension(Executable));
+            Status = suggested is not null
+                ? $"未找到可执行文件 \"{Executable}\"：可在「软件」页安装 {suggested} 或手动指定路径后重试。"
+                : $"未找到可执行文件 \"{Executable}\"：请确认已安装并在 PATH 中，或填写完整路径后重试。";
         }
         catch (Exception error) { Status = error.Message; }
     }
