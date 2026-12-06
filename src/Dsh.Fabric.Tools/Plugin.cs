@@ -1,5 +1,6 @@
 using Dsh.Agent;
 using Dsh.Boot;
+using Dsh.Core;
 using Dsh.Plugins;
 using Dsh.Runtime;
 
@@ -17,6 +18,19 @@ public sealed class Plugin : IDshPlugin
         var stateDir = (config as IReadOnlyDictionary<string, object?>)?.GetValueOrDefault("stateDirectory") as string
             ?? ctx.GetProp("fabricStateDirectory") as string
             ?? home.FabricPath;
-        return new FabricTools(stateDir).Register(ctx);
+        var tools = new FabricTools(stateDir).Register(ctx);
+        IDisposable? backendRegistration = null;
+        if (ctx.Get<IAgentExecutionRouter>(IAgentExecutionRouter.ServiceName, false) is { } router)
+            backendRegistration = router.RegisterBackend(new FabricAgentExecutionBackend(stateDir));
+        return new CompositeDisposable(tools, backendRegistration);
+    }
+
+    private sealed class CompositeDisposable(IDisposable first, IDisposable? second) : IDisposable
+    {
+        public void Dispose()
+        {
+            second?.Dispose();
+            first.Dispose();
+        }
     }
 }
