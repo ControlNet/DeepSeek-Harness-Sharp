@@ -144,7 +144,7 @@ public static class SubagentTool
             ["backend"] = new JsonObject
             {
                 ["type"] = "string",
-                ["description"] = "Optional execution backend kind (Local, Fleet, Fabric, A2a, Acp, Plugin).",
+                ["description"] = "Optional execution backend kind (Local, Fleet, Fabric, A2a, or Acp).",
             },
         };
         if (config.EnableRunInBackground)
