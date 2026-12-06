@@ -65,6 +65,7 @@ namespace Dsh.Core;
 [JsonSerializable(typeof(MessageTrustLevel))]
 [JsonSerializable(typeof(AgentMessageIntent))]
 [JsonSerializable(typeof(AgentDeliveryStatus))]
+[JsonSerializable(typeof(OfflineMailboxEnqueueStatus))]
 [JsonSerializable(typeof(AgentRuntimeEventKind))]
 [JsonSerializable(typeof(MessagePrincipal))]
 [JsonSerializable(typeof(MessageAttribution))]
